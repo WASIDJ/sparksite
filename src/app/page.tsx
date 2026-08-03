@@ -1,18 +1,24 @@
-"use client";
-import { useTRPC } from "@/trpc/client";
-import { useQuery } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { Suspense } from "react";
+import { getQueryClient, trpc } from "@/trpc/server";
+import { Client } from "./client";
 
-const Page = () => {
-  const trpc = useTRPC();
-  const { data } = useQuery(trpc.hello.queryOptions({ name: "Next.js" }));
+const Page = async () => {
+  const queryClient = getQueryClient();
+  
+  // Await the prefetch to ensure data is fetched before dehydrating
+  await queryClient.prefetchQuery(
+    trpc.hello.queryOptions({
+      name: "World",
+    }),
+  );
+
   return (
-    <Fragment>
-      <div className="flex flex-col items-center justify-center min-h-screen py-2">
-        <h1 className="text-4xl font-bold">Welcome to Next.js!</h1>
-        <div className="mt-4 text-lg text-gray-600">{data?.greeting}</div>
-      </div>
-    </Fragment>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <Suspense fallback={<div>Loading...</div>}>
+        <Client />
+      </Suspense>
+    </HydrationBoundary>
   );
 };
 export default Page;

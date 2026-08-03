@@ -2,16 +2,14 @@ import "server-only";
 
 import { cache } from "react";
 import { appRouter } from "./routers/_app";
-import { createCallerFactory, createTRPCContext } from "./init";
+import { createTRPCContext } from "./init";
+import { makeQueryClient } from "./query-clinet";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 
-/**
- * This wraps the `createTRPCContext` helper and provides the required context for the tRPC API when
- * handling a tRPC call from a React Server Component.
- */
-const createContext = cache(async () => {
-  // You can inject headers or other request details here if needed.
-  // const heads = new Headers(await headers());
-  return createTRPCContext();
+export const getQueryClient = cache(makeQueryClient);
+export const trpc = createTRPCOptionsProxy({
+  ctx: createTRPCContext,
+  router: appRouter,
+  queryClient: getQueryClient,
 });
-
-export const api = createCallerFactory(appRouter)(createContext);
+export const caller = appRouter.createCaller(createTRPCContext);
