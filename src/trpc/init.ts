@@ -1,8 +1,9 @@
 import { initTRPC } from "@trpc/server";
 import superjson from "superjson";
-export const createTRPCContext = () => {
+export const createTRPCContext = (opts?: { userID?: string }) => {
+  // prefer provided value, fall back to env var, otherwise null to avoid hardcoding
   return {
-    userID: "123",
+    userID: opts?.userID ?? process.env.USER_ID ?? null,
   };
 };
 const t = initTRPC.context<typeof createTRPCContext>().create({

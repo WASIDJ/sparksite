@@ -2,7 +2,6 @@
 
 import { useTRPC } from "@/trpc/client";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
 
 export const Client = () => {
   const trpc = useTRPC();
