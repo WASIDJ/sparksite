@@ -3,3 +3,9 @@
 - shad/cn
 - prisma
 - postgre
+- tRPC  
+
+```bash
+bun i @trpc/server @trpc/client @trpc/next zod react-query client-only server-only @trpc/tanstack-react-query @tanstack/react-query 
+
+```
