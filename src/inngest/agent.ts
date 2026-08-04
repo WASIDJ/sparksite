@@ -141,17 +141,24 @@ function extractText(output: Message[]): string {
 }
 
 // Inngest 函数：事件驱动调用 Code Agent
-// 触发事件数据: { id: string, task: string }
+// 触发事件:
+// - app/code.task:       { id: string, task: string }
+// - app/summary.requested: { text: string }（兼容旧 summary 入口）
 export const processCodeTask = inngest.createFunction(
-  { id: "process-code-task", triggers: { event: "app/code.task" } },
+  {
+    id: "process-code-task",
+    triggers: [{ event: "app/code.task" }, { event: "app/summary.requested" }],
+  },
   async ({ event, step }) => {
     // Agent 调用必须包在 step.run 里：失败可重试、结果可被 Inngest 持久化
     const { output } = await step.run("run-code-agent", async () => {
-      return await codeAgent.run(event.data.task);
+      // 兼容两种事件的数据结构：code.task 用 task，summary.requested 用 text
+      const task = event.data.task ?? event.data.text;
+      return await codeAgent.run(task);
     });
 
     return {
-      id: event.data.id,
+      id: event.data.id ?? null,
       output: extractText(output),
     };
   },
