@@ -10,6 +10,9 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
+    "@inngest/agent-kit": "^0.13.2",
+    "@inngest/ai": "0.1.6",
+    "@inngest/use-agent": "^0.4.0",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "@shadcn/react": "^0.2.1",
