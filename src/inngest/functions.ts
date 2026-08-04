@@ -7,8 +7,8 @@ export const processTask = inngest.createFunction(
       return { processed: true, id: event.data.id };
     });
 
-    await step.sleep("pause", "30s");
+    await step.sleep("pause", "3s");
 
-    return { message: `Task ${event.data.id} complete`, result };
+    return { message: `Task ${event.data.value} complete` };
   },
 );

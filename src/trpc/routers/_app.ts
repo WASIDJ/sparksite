@@ -6,17 +6,17 @@ export const appRouter = createTRPCRouter({
   invoke: baseProcedure
     .input(
       z.object({
-        text: z.string(),
+        value: z.string(),
       }),
     )
     .mutation(async ({ input }) => {
       await inngest.send({
         name: "app/task.created",
         data: {
-          id: input.text,
+          value: input.value,
         },
       });
-      return { ok: "success" };
+      return { ok: "success", value: input.value };
     }),
   hello: baseProcedure
     .input(z.object({ name: z.string().nullish() }).nullish())
@@ -24,6 +24,21 @@ export const appRouter = createTRPCRouter({
       return {
         greeting: `Hello ${input?.name ?? "world"}`,
       };
+    }),
+  summarize: baseProcedure
+    .input(
+      z.object({
+        text: z.string(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      await inngest.send({
+        name: "app/summary.requested",
+        data: {
+          text: input.text,
+        },
+      });
+      return { ok: "success", text: input.text };
     }),
 });
 export type AppRouter = typeof appRouter;
