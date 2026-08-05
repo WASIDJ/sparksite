@@ -5,4 +5,7 @@
 - postgre
 - tRPC
 - Inngest
+- E2B
+- agent memory
+- agent tools
 
