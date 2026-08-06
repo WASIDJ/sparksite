@@ -2,36 +2,22 @@
 
 import { Button } from "@/components/ui/button";
 import { useTRPC } from "@/trpc/client";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
 const Page = () => {
   const [value, setValue] = useState("");
-  const [summaryText, setSummaryText] = useState("");
   const trpc = useTRPC();
+  const { data: messages } = useQuery(trpc.message.getMany.queryOptions());
 
-  const invoke = useMutation(
-    trpc.invoke.mutationOptions({
+  const createMessage = useMutation(
+    trpc.message.create.mutationOptions({
       onSuccess: () => {
         toast.success("Inngest function invoked successfully!");
       },
       onError: (err) => {
         toast.error("Failed to invoke Inngest", { description: err.message });
-        console.error(err);
-      },
-    }),
-  );
-
-  const summarize = useMutation(
-    trpc.summarize.mutationOptions({
-      onSuccess: () => {
-        toast.success("Summary agent job triggered successfully!");
-      },
-      onError: (err) => {
-        toast.error("Failed to trigger summary agent", {
-          description: err.message,
-        });
         console.error(err);
       },
     }),
@@ -49,28 +35,34 @@ const Page = () => {
           className="border border-gray-300 rounded-md py-2 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 w-80"
         />
         <Button
-          disabled={invoke.isPending}
-          onClick={() => invoke.mutate({ value: value })}
+          disabled={createMessage.isPending}
+          onClick={() => createMessage.mutate({ value: value })}
         >
           Invoke background jobs
         </Button>
+        {/* 动态加载 需要出现 message.fragment.sandboxUrl */}
+        <div className="flex flex-col items-center gap-2 mt-4">
+          {messages?.map((message) => (
+            <div key={message.id} className="border p-4 rounded-md w-80">
+              <p className="font-semibold">Content: {message.content}</p>
+              <p className="text-sm text-gray-600">Role: {message.role}</p>
+              <p className="text-sm text-gray-600">Type: {message.type}</p>
+              {message.fragment?.sandboxUrl && (
+                <a
+                  href={message.fragment.sandboxUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-500 hover:underline"
+                >
+                  Open Sandbox
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
-
-      <div className="flex flex-col items-center gap-4 border-t pt-12">
-        <h1 className="text-4xl font-bold mb-4">Test AI Agent (Summary)</h1>
-        <textarea
-          value={summaryText}
-          onChange={(e) => setSummaryText(e.target.value)}
-          placeholder="Enter some long text here to summarize..."
-          rows={4}
-          className="border border-gray-300 rounded-md py-2 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 w-80"
-        />
-        <Button
-          disabled={summarize.isPending}
-          onClick={() => summarize.mutate({ text: summaryText })}
-        >
-          Trigger Summary Agent
-        </Button>
+      <div className="flex flex-col items-center gap-4">
+        <h2 className="text-2xl font-bold mb-2">Messages</h2>
       </div>
     </div>
   );
