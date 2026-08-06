@@ -1,4 +1,9 @@
-import { createAgent, createNetwork, createTool } from "@inngest/agent-kit";
+import {
+  createAgent,
+  createNetwork,
+  createTool,
+  Tool,
+} from "@inngest/agent-kit";
 import { inngest } from "./client";
 import { deepseek } from "@inngest/ai";
 import Sandbox from "e2b";
@@ -6,15 +11,19 @@ import { getSandbox } from "./utils";
 import { z } from "zod";
 import { PROMPT } from "@/prompt";
 import { lastAssisantMessageContent } from "@/lib/utils";
-
-export const helloWorld = inngest.createFunction(
-  { id: "hello-world", triggers: { event: "test/hello.world" } },
+import { prisma } from "@/lib/prisma";
+interface AgentState {
+  summary: string;
+  files: { [path: string]: string };
+}
+export const codeAgentFunction = inngest.createFunction(
+  { id: "code-agent", triggers: { event: "codeAgent/run" } },
   async ({ event, step }) => {
     const sandboxId = await step.run("get-sandbox-id", async () => {
       const sandbox = await Sandbox.create("sparksite-nextjs-test-2");
       return sandbox.sandboxId;
     });
-    const codeAgent = createAgent({
+    const codeAgent = createAgent<AgentState>({
       name: "code-agent",
       description: "An expert code agent",
       system: PROMPT,
@@ -27,7 +36,7 @@ export const helloWorld = inngest.createFunction(
           parameters: z.object({
             command: z.string().describe("The bash command to run"),
           }),
-          handler: async ({ command }, { step }) => {
+          handler: async ({ command }, { step }: Tool.Options<AgentState>) => {
             return await step?.run("run-bash-command", async () => {
               const buffers = { stdout: "", stderr: "" };
               try {
@@ -60,7 +69,7 @@ export const helloWorld = inngest.createFunction(
               z.string().describe("Absolute path to the file to read"),
             ),
           }),
-          handler: async ({ files }, { step }) => {
+          handler: async ({ files }, { step }: Tool.Options<AgentState>) => {
             if (!files?.length)
               return { ok: false, error: "No files provided" };
 
@@ -91,7 +100,10 @@ export const helloWorld = inngest.createFunction(
               }),
             ),
           }),
-          handler: async ({ files }, { step, network }) => {
+          handler: async (
+            { files },
+            { step, network }: Tool.Options<AgentState>,
+          ) => {
             if (!files?.length)
               return { ok: false, error: "No files provided" };
 
@@ -127,7 +139,10 @@ export const helloWorld = inngest.createFunction(
             old: z.string().describe("The exact text to find and replace"),
             new: z.string().describe("The replacement text"),
           }),
-          handler: async ({ path, old, new: next }, { step, network }) => {
+          handler: async (
+            { path, old, new: next },
+            { step, network }: Tool.Options<AgentState>,
+          ) => {
             // step 内：只执行副作用并返回纯数据，不碰黑板
             const result = await step?.run("edit-file", async () => {
               try {
@@ -167,19 +182,20 @@ export const helloWorld = inngest.createFunction(
           const lastAssisantMessageText = lastAssisantMessageContent(result);
           if (lastAssisantMessageText && network) {
             if (lastAssisantMessageText.includes("<task_summary>")) {
-              network.state.data.taskSummary = lastAssisantMessageText;
+              network.state.data.summary = lastAssisantMessageText;
             }
           }
           return result;
         },
       },
     });
-    const network = createNetwork({
+
+    const network = createNetwork<AgentState>({
       name: "code-agent-network",
       agents: [codeAgent],
       maxIter: 20,
       router: async ({ network }) => {
-        const summary = network.state.data.taskSummary;
+        const summary = network.state.data.summary;
         if (summary) {
           return; // Stop the network if a summary is found
         }
@@ -187,16 +203,45 @@ export const helloWorld = inngest.createFunction(
       },
     });
     const result = await network.run(event.data.value);
+    const isError =
+      !result.state.data.summary ||
+      Object.keys(result.state.data.files ?? {}).length === 0;
     const sandboxUrl = await step.run("get-sandbox-url", async () => {
       const sandbox = await getSandbox(sandboxId);
       const host = sandbox.getHost(3000);
       return `http://${host}`;
     });
+    await step.run("save-result", async () => {
+      if (isError) {
+        return await prisma.message.create({
+          data: {
+            content:
+              "No summary generated or no files created. Please check the logs for more details.",
+            role: "ASSISTANT",
+            type: "RESULT",
+          },
+        });
+      }
+      return await prisma.message.create({
+        data: {
+          content: result.state.data.summary ?? "No summary generated",
+          role: "ASSISTANT",
+          type: "RESULT",
+          fragment: {
+            create: {
+              sandboxUrl: sandboxUrl,
+              title: "fragments",
+              files: result.state.data.files,
+            },
+          },
+        },
+      });
+    });
     return {
       url: sandboxUrl,
       title: "fragments",
       files: result.state.data.files,
-      summary: result.state.data.taskSummary ?? "No summary generated",
+      summary: result.state.data.summary ?? "No summary generated",
     };
   },
 );
