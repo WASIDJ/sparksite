@@ -2,19 +2,19 @@
 
 import { Button } from "@/components/ui/button";
 import { useTRPC } from "@/trpc/client";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 const Page = () => {
   const [value, setValue] = useState("");
   const trpc = useTRPC();
-  const { data: messages } = useQuery(trpc.message.getMany.queryOptions());
-
-  const createMessage = useMutation(
-    trpc.message.create.mutationOptions({
-      onSuccess: () => {
-        toast.success("Inngest function invoked successfully!");
+  const router = useRouter();
+  const createProject = useMutation(
+    trpc.project.create.mutationOptions({
+      onSuccess: (data) => {
+        router.push(`/projects/${data.id}`);
       },
       onError: (err) => {
         toast.error("Failed to invoke Inngest", { description: err.message });
@@ -35,31 +35,11 @@ const Page = () => {
           className="border border-gray-300 rounded-md py-2 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 w-80"
         />
         <Button
-          disabled={createMessage.isPending}
-          onClick={() => createMessage.mutate({ value: value })}
+          disabled={createProject.isPending}
+          onClick={() => createProject.mutate({ value: value })}
         >
           Invoke background jobs
         </Button>
-        {/* 动态加载 需要出现 message.fragment.sandboxUrl */}
-        <div className="flex flex-col items-center gap-2 mt-4">
-          {messages?.map((message) => (
-            <div key={message.id} className="border p-4 rounded-md w-80">
-              <p className="font-semibold">Content: {message.content}</p>
-              <p className="text-sm text-gray-600">Role: {message.role}</p>
-              <p className="text-sm text-gray-600">Type: {message.type}</p>
-              {message.fragment?.sandboxUrl && (
-                <a
-                  href={message.fragment.sandboxUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-500 hover:underline"
-                >
-                  Open Sandbox
-                </a>
-              )}
-            </div>
-          ))}
-        </div>
       </div>
       <div className="flex flex-col items-center gap-4">
         <h2 className="text-2xl font-bold mb-2">Messages</h2>
