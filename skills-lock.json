@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "inngest-agents": {
+      "source": "inngest/inngest-skills",
+      "sourceType": "github",
+      "skillPath": "skills/inngest-agents/SKILL.md",
+      "computedHash": "47cb6397510ec463604963862719a44ec7babc1bdcaa61c2d2d63077f9076e54"
+    },
     "prisma-cli": {
       "source": "prisma/skills",
       "sourceType": "github",

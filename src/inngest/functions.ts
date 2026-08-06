@@ -1,8 +1,11 @@
-import { createAgent } from "@inngest/agent-kit";
+import { createAgent, createNetwork, createTool } from "@inngest/agent-kit";
 import { inngest } from "./client";
 import { deepseek } from "@inngest/ai";
 import Sandbox from "e2b";
 import { getSandbox } from "./utils";
+import { z } from "zod";
+import { PROMPT } from "@/prompt";
+import { lastAssisantMessageContent } from "@/lib/utils";
 
 export const helloWorld = inngest.createFunction(
   { id: "hello-world", triggers: { event: "test/hello.world" } },
@@ -13,21 +16,187 @@ export const helloWorld = inngest.createFunction(
     });
     const codeAgent = createAgent({
       name: "code-agent",
-      system:
-        "你是一个精通Next.JS的开发者.你写可读,可维护的代码.你写简单的Next.JS代码和React snippets.",
+      description: "An expert code agent",
+      system: PROMPT,
       model: deepseek({ model: "deepseek-v4-flash" }),
+      tools: [
+        // 运行 bash 命令
+        createTool({
+          name: "bash",
+          description: "Run bash commands",
+          parameters: z.object({
+            command: z.string().describe("The bash command to run"),
+          }),
+          handler: async ({ command }, { step }) => {
+            return await step?.run("run-bash-command", async () => {
+              const buffers = { stdout: "", stderr: "" };
+              try {
+                const sandbox = await getSandbox(sandboxId);
+                await sandbox.commands.run(command, {
+                  onStderr: (data) => {
+                    buffers.stderr += data.toString();
+                  },
+                  onStdout: (data) => {
+                    buffers.stdout += data.toString();
+                  },
+                });
+                return buffers.stdout;
+              } catch (e) {
+                console.error(
+                  `Command failed: ${e} \n ${command}\nstdout: ${buffers.stdout}\nstderr: ${buffers.stderr}`,
+                );
+                return `Command failed: ${e} \n ${command}\nstdout: ${buffers.stdout}\nstderr: ${buffers.stderr}`;
+              }
+            });
+          },
+        }),
+        // 读取文件
+        createTool({
+          name: "read",
+          description:
+            "Read multiple files from the sandbox (UTF-8 text). Returns a map of path -> content, or an error message if any file does not exist.",
+          parameters: z.object({
+            files: z.array(
+              z.string().describe("Absolute path to the file to read"),
+            ),
+          }),
+          handler: async ({ files }, { step }) => {
+            if (!files?.length)
+              return { ok: false, error: "No files provided" };
+
+            return await step?.run("read-files", async () => {
+              const sandbox = await getSandbox(sandboxId);
+              const contents: Record<string, string> = {};
+              for (const path of files) {
+                try {
+                  contents[path] = await sandbox.files.read(path);
+                } catch (e) {
+                  return `Read failed: ${e} \n path: ${path}`;
+                }
+              }
+              return contents;
+            });
+          },
+        }),
+        // 写入文件
+        createTool({
+          name: "write",
+          description:
+            "Create or overwrite files in the sandbox with the given content (UTF-8).",
+          parameters: z.object({
+            files: z.array(
+              z.object({
+                path: z.string().describe("Absolute path to the file to write"),
+                content: z.string().describe("The full file content to write"),
+              }),
+            ),
+          }),
+          handler: async ({ files }, { step, network }) => {
+            if (!files?.length)
+              return { ok: false, error: "No files provided" };
+
+            // step 内：只执行副作用并返回纯数据，不碰黑板
+            const result = await step?.run("write-files", async () => {
+              const sandbox = await getSandbox(sandboxId);
+              const written: Record<string, string> = {};
+              for (const file of files) {
+                await sandbox.files.write(file.path, file.content);
+                written[file.path] = file.content;
+              }
+              return written;
+            });
+
+            // step 外：成功后才更新黑板（合并，不覆盖已有文件）
+            if (result && typeof result === "object") {
+              network.state.data.files = {
+                ...(network.state.data.files ?? {}),
+                ...result,
+              };
+            }
+
+            return { ok: true, written: result ?? {} };
+          },
+        }),
+        // 编辑文件
+        createTool({
+          name: "edit",
+          description:
+            "Edit an existing file in the sandbox by replacing an exact old string with new content. Fails if the old string is not found.",
+          parameters: z.object({
+            path: z.string().describe("Absolute path to the file to edit"),
+            old: z.string().describe("The exact text to find and replace"),
+            new: z.string().describe("The replacement text"),
+          }),
+          handler: async ({ path, old, new: next }, { step, network }) => {
+            // step 内：只执行副作用并返回纯数据，不碰黑板
+            const result = await step?.run("edit-file", async () => {
+              try {
+                const sandbox = await getSandbox(sandboxId);
+                const content = await sandbox.files.read(path);
+                if (!content.includes(old)) {
+                  return {
+                    ok: false,
+                    error: `Old string not found in ${path}`,
+                  };
+                }
+                const updated = content.replace(old, next);
+                await sandbox.files.write(path, updated);
+                return { ok: true, path, updated };
+              } catch (e) {
+                const msg = `Edit failed: ${e} \n path: ${path}`;
+                console.error(msg);
+                return { ok: false, error: msg };
+              }
+            });
+
+            // step 外：成功后才更新黑板（合并，不覆盖已有文件）
+            if (result && result.ok && "updated" in result) {
+              network.state.data.files = {
+                ...(network.state.data.files ?? {}),
+                [result.path]: result.updated,
+              };
+              return { ok: true, edited: result.path };
+            }
+
+            return result ?? { ok: false, error: "Edit failed" };
+          },
+        }),
+      ],
+      lifecycle: {
+        onResponse: async ({ result, network }) => {
+          const lastAssisantMessageText = lastAssisantMessageContent(result);
+          if (lastAssisantMessageText && network) {
+            if (lastAssisantMessageText.includes("<task_summary>")) {
+              network.state.data.taskSummary = lastAssisantMessageText;
+            }
+          }
+          return result;
+        },
+      },
     });
-    const { output } = await codeAgent.run(
-      `Write the following snippet,${event.data.value}`,
-    );
+    const network = createNetwork({
+      name: "code-agent-network",
+      agents: [codeAgent],
+      maxIter: 20,
+      router: async ({ network }) => {
+        const summary = network.state.data.taskSummary;
+        if (summary) {
+          return; // Stop the network if a summary is found
+        }
+        return codeAgent; // Continue with the same agent if no summary found
+      },
+    });
+    const result = await network.run(event.data.value);
     const sandboxUrl = await step.run("get-sandbox-url", async () => {
       const sandbox = await getSandbox(sandboxId);
       const host = sandbox.getHost(3000);
       return `http://${host}`;
     });
     return {
-      output,
-      sandboxUrl,
+      url: sandboxUrl,
+      title: "fragments",
+      files: result.state.data.files,
+      summary: result.state.data.taskSummary ?? "No summary generated",
     };
   },
 );
