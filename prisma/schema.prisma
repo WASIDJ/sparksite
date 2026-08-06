@@ -12,6 +12,16 @@ datasource db {
   provider = "postgresql"
 }
 
+model Project {
+  id        String   @id @default(uuid())
+  name      String
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages Message[]
+}
+
 enum MessageRole {
   SYSTEM
   USER
@@ -30,10 +40,12 @@ model Message {
   type      MessageType
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
-  fragment  fragment?
+  project   Project     @relation(fields: [projectId], references: [id])
+  projectId String
+  fragment  Fragment?
 }
 
-model fragment {
+model Fragment {
   id         String  @id @default(uuid())
   messageId  String  @unique
   message    Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
@@ -43,4 +55,10 @@ model fragment {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model Usage {
+  key    String    @id
+  points Int
+  expire DateTime?
 }

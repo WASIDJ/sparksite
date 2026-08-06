@@ -20,11 +20,13 @@ export const messageRouter = createTRPCRouter({
     .input(
       z.object({
         value: z.string().min(1, "Message cannot be empty"),
+        projectId: z.string().min(1, "Project ID cannot be empty"),
       }),
     )
     .mutation(async ({ input }) => {
       const createMessage = await prisma.message.create({
         data: {
+          projectId: input.projectId,
           content: input.value,
           role: "USER",
           type: "RESULT",
@@ -34,6 +36,7 @@ export const messageRouter = createTRPCRouter({
         name: "codeAgent/run",
         data: {
           value: input.value,
+          projectId: input.projectId,
         },
       });
       return createMessage;
