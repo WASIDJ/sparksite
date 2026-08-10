@@ -1,4 +1,10 @@
-import { createAgent, createNetwork, createTool, type Message, type TextMessage } from "@inngest/agent-kit";
+import {
+  createAgent,
+  createNetwork,
+  createTool,
+  type Message,
+  type TextMessage,
+} from "@inngest/agent-kit";
 // 注意：deepseek 从 @inngest/ai 导入，agent-kit 顶层只 re-export openai/anthropic/gemini/grok
 // 版本必须与 agent-kit 内嵌的 @inngest/ai (0.1.6) 对齐，否则会因双份包导致类型冲突
 import { deepseek } from "@inngest/ai";
@@ -32,11 +38,14 @@ export const codeAgent = createAgent({
     "3. Use 'write_file' to create or modify files.\n" +
     "4. Always verify your changes, e.g. by running tests or type checking.\n" +
     "When the user asks a question in Chinese, answer in Chinese.",
-  model: deepseek({ model: "deepseek-v4-flash" }), // 自动用 DEEPSEEK_API_KEY
+  model: deepseek({
+    model: "deepseek-v4-flash",
+  }), // 自动用 DEEPSEEK_API_KEY
   tools: [
     createTool({
       name: "run_command",
-      description: "Execute a shell command in the repository. Returns stdout, stderr and exit code.",
+      description:
+        "Execute a shell command in the repository. Returns stdout, stderr and exit code.",
       parameters: z.object({
         command: z.string().describe("The shell command to run"),
       }),
@@ -48,7 +57,11 @@ export const codeAgent = createAgent({
           });
           return { exitCode: 0, stdout, stderr };
         } catch (err) {
-          const e = err as { stdout?: string; stderr?: string; code?: number | string };
+          const e = err as {
+            stdout?: string;
+            stderr?: string;
+            code?: number | string;
+          };
           return {
             exitCode: typeof e.code === "number" ? e.code : 1,
             stdout: e.stdout ?? "",
@@ -99,7 +112,9 @@ export const codeAgent = createAgent({
           const entries = await readdir(path ?? ".", { withFileTypes: true });
           return {
             ok: true,
-            entries: entries.map((e) => `${e.isDirectory() ? "dir " : "file"} ${e.name}`),
+            entries: entries.map(
+              (e) => `${e.isDirectory() ? "dir " : "file"} ${e.name}`,
+            ),
           };
         } catch (err) {
           return { ok: false, error: String(err) };

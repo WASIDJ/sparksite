@@ -12,7 +12,7 @@ const Page = () => {
   const trpc = useTRPC();
   const router = useRouter();
   const createProject = useMutation(
-    trpc.project.create.mutationOptions({
+    trpc.projects.create.mutationOptions({
       onSuccess: (data) => {
         router.push(`/projects/${data.id}`);
       },

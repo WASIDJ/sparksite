@@ -1,3 +1,7 @@
+import { ProjectView } from "@/modules/projects/ui/views/project-view";
+import { getQueryClient, trpc } from "@/trpc/server";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+
 interface Props {
   params: Promise<{
     projectId: string;
@@ -5,12 +9,17 @@ interface Props {
 }
 const Page = async ({ params }: Props) => {
   const { projectId } = await params;
+  const queryClient = getQueryClient();
+  void queryClient.prefetchQuery(
+    trpc.messages.getMany.queryOptions({ projectId }),
+  );
+  void queryClient.prefetchQuery(
+    trpc.projects.getOne.queryOptions({ id: projectId }),
+  );
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen py-8 gap-12">
-      <div className="flex flex-col items-center gap-4">
-        <h1 className="text-4xl font-bold mb-4">Project ID: {projectId}</h1>
-      </div>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <ProjectView projectId={projectId} />
+    </HydrationBoundary>
   );
 };
 export default Page;
