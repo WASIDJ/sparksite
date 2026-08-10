@@ -43,6 +43,9 @@ next-env.d.ts
 /src/generated/prisma
 .windsurf
 .claude
+.mcp.json
 
 # personal pi agent prompts
 .pi
+
+.playwright-mcp

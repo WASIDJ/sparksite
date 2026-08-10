@@ -5,17 +5,26 @@ import z from "zod";
 
 export const messageRouter = createTRPCRouter({
   // getMany
-  getMany: baseProcedure.query(async () => {
-    const messages = await prisma.message.findMany({
-      orderBy: {
-        createdAt: "asc",
-      },
-      include: {
-        fragment: true,
-      },
-    });
-    return messages;
-  }),
+  getMany: baseProcedure
+    .input(
+      z.object({
+        projectId: z.string().min(1, "Project ID cannot be empty"),
+      }),
+    )
+    .query(async ({ input }) => {
+      const messages = await prisma.message.findMany({
+        where: {
+          projectId: input.projectId,
+        },
+        orderBy: {
+          createdAt: "asc",
+        },
+        include: {
+          fragment: true,
+        },
+      });
+      return messages;
+    }),
   create: baseProcedure
     .input(
       z.object({

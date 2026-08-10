@@ -1,0 +1,124 @@
+import { useTRPC } from "@/trpc/client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import z from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import TextareaAutosize from "react-textarea-autosize";
+import { Form, FormField } from "@/components/ui/form";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { ArrowUpIcon, Loader2Icon } from "lucide-react";
+
+interface Props {
+  projectId: string;
+}
+const formSchame = z.object({
+  value: z
+    .string()
+    .min(1, "Message cannot be empty")
+    .max(2000, "Message cannot be longer than 2000 characters"),
+});
+export const MessageForm = ({ projectId }: Props) => {
+  const trpc = useTRPC();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const form = useForm<z.infer<typeof formSchame>>({
+    resolver: zodResolver(formSchame),
+    defaultValues: {
+      value: "",
+    },
+  });
+  const createMessage = useMutation(
+    trpc.messages.create.mutationOptions({
+      onSuccess: () => {
+        form.reset();
+        queryClient.invalidateQueries({
+          queryKey: trpc.messages.getMany.queryKey({
+            projectId: projectId,
+          }),
+        });
+      },
+      onError: (error) => {
+        toast.error(error.message);
+        // 重定向到 付费页面
+        if (error.data?.code === "TOO_MANY_REQUESTS") {
+          router.push("/pricing");
+        }
+      },
+    }),
+  );
+  const onSubmit = async (value: z.infer<typeof formSchame>) => {
+    await createMessage.mutateAsync({
+      value: value.value,
+      projectId,
+    });
+  };
+  const [isFocused, setIsFocused] = useState(false);
+  const isPending = createMessage.isPending;
+  const isButtonDisabled = isPending || !form.formState.isValid;
+  const showUsage = false;
+  return (
+    <Form {...form}>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className={cn(
+          "relative border p-4 pt-1 rounded-xl bg-sidebar dark:bg-sidebar transition-all",
+          isFocused && "shadow-xs",
+          showUsage && "rounded-t-none",
+        )}
+      >
+        <FormField
+          control={form.control}
+          name="value"
+          render={({ field }) => {
+            return (
+              <TextareaAutosize
+                {...field}
+                disabled={isPending}
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => setIsFocused(false)}
+                minRows={1}
+                maxRows={4}
+                placeholder="What would you like to build?"
+                className="w-full focus:outline-none resize-none bg-transparent text-sm h-auto overflow-hidden min-h-9"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    form.handleSubmit(onSubmit)(e);
+                  }
+                }}
+              />
+            );
+          }}
+        />
+        <div className="flex gap-x-2 items-end justify-between pt-2">
+          <div className="text-[10px] text-muted-foreground font-mono">
+            <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+              <span>&#8984;</span>Enter
+            </kbd>
+            &nbsp;to submit
+          </div>
+          <Button
+            type="submit"
+            disabled={isButtonDisabled}
+            suppressHydrationWarning
+            className={cn(
+              "size-8 rounded-full",
+              isButtonDisabled && "bg-muted-foreground border",
+            )}
+          >
+            {isPending ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <ArrowUpIcon />
+            )}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+};
