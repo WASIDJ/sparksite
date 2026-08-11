@@ -32,7 +32,9 @@ export const MessageContainer = ({
       (message) => message.role === "ASSISTANT",
     );
 
-    // TODO: if last message is not assistant message, then set active fragment to null
+    if (lastAssistantMessage) {
+      setActiveFragment(lastAssistantMessage.fragment);
+    }
   }, [messages, setActiveFragment]);
   useEffect(() => {
     bottomRef.current?.scrollIntoView();

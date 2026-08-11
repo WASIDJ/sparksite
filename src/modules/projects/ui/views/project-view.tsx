@@ -6,15 +6,21 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { MessageContainer } from "../components/message-container";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
+import { Fragment } from "@/generated/prisma/client";
 
 interface Props {
   projectId: string;
 }
 export const ProjectView = ({ projectId }: Props) => {
+  const [activeFragment, setActiveFragment] = useState<Fragment | null>(null);
   return (
     <div className="h-screen" suppressHydrationWarning>
-      <ResizablePanelGroup orientation="horizontal" className="h-full" suppressHydrationWarning>
+      <ResizablePanelGroup
+        orientation="horizontal"
+        className="h-full"
+        suppressHydrationWarning
+      >
         <ResizablePanel
           defaultSize={35}
           minSize={30}
@@ -23,8 +29,8 @@ export const ProjectView = ({ projectId }: Props) => {
           <Suspense fallback={<div>Loading...</div>}>
             <MessageContainer
               projectId={projectId}
-              activeFragment={null}
-              setActiveFragment={() => {}}
+              activeFragment={activeFragment}
+              setActiveFragment={setActiveFragment}
             />
           </Suspense>
         </ResizablePanel>
@@ -34,7 +40,10 @@ export const ProjectView = ({ projectId }: Props) => {
           minSize={50}
           className="flex flex-col min-h-0"
         >
-          <div className="flex flex-col min-h-0 h-full" suppressHydrationWarning>
+          <div
+            className="flex flex-col min-h-0 h-full"
+            suppressHydrationWarning
+          >
             TODO: webpreview
           </div>
         </ResizablePanel>
