@@ -17,7 +17,7 @@ interface AgentState {
   files: { [path: string]: string };
 }
 export const codeAgentFunction = inngest.createFunction(
-  { id: "code-agent", triggers: { event: "codeAgent/run" } },
+  { id: "code-agent-fn", triggers: { event: "codeAgent/run" } },
   async ({ event, step }) => {
     const sandboxId = await step.run("get-sandbox-id", async () => {
       const sandbox = await Sandbox.create("sparksite-nextjs-test-2");
@@ -36,8 +36,12 @@ export const codeAgentFunction = inngest.createFunction(
           parameters: z.object({
             command: z.string().describe("The bash command to run"),
           }),
-          handler: async ({ command }, { step }: Tool.Options<AgentState>) => {
-            return await step?.run("run-bash-command", async () => {
+          handler: async ({ command }, { step, network }: Tool.Options<AgentState>) => {
+            const iter = network?.state.results.length ?? 0;
+            const safeCmd = command.slice(0, 30).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const stepId = `bash-${iter}-${safeCmd}`;
+
+            return await step?.run(stepId, async () => {
               const buffers = { stdout: "", stderr: "" };
               try {
                 const sandbox = await getSandbox(sandboxId);
@@ -69,11 +73,15 @@ export const codeAgentFunction = inngest.createFunction(
               z.string().describe("Absolute path to the file to read"),
             ),
           }),
-          handler: async ({ files }, { step }: Tool.Options<AgentState>) => {
+          handler: async ({ files }, { step, network }: Tool.Options<AgentState>) => {
             if (!files?.length)
               return { ok: false, error: "No files provided" };
 
-            return await step?.run("read-files", async () => {
+            const iter = network?.state.results.length ?? 0;
+            const safePath = files[0].slice(-30).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const stepId = `read-${iter}-${safePath}`;
+
+            return await step?.run(stepId, async () => {
               const sandbox = await getSandbox(sandboxId);
               const contents: Record<string, string> = {};
               for (const path of files) {
@@ -111,8 +119,12 @@ export const codeAgentFunction = inngest.createFunction(
             if (!files?.length)
               return { ok: false, error: "No files provided" };
 
+            const iter = network?.state.results.length ?? 0;
+            const safePath = files[0].path.slice(-30).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const stepId = `write-${iter}-${safePath}`;
+
             // step 内：只执行副作用并返回纯数据，不碰黑板
-            const result = await step?.run("write-files", async () => {
+            const result = await step?.run(stepId, async () => {
               const sandbox = await getSandbox(sandboxId);
               const written: Record<string, string> = {};
               for (const file of files) {
@@ -147,8 +159,12 @@ export const codeAgentFunction = inngest.createFunction(
             { path, old, new: next },
             { step, network }: Tool.Options<AgentState>,
           ) => {
+            const iter = network?.state.results.length ?? 0;
+            const safePath = path.slice(-30).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const stepId = `edit-${iter}-${safePath}`;
+
             // step 内：只执行副作用并返回纯数据，不碰黑板
-            const result = await step?.run("edit-file", async () => {
+            const result = await step?.run(stepId, async () => {
               try {
                 const sandbox = await getSandbox(sandboxId);
                 const content = await sandbox.files.read(path);
