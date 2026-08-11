@@ -8,6 +8,7 @@ import {
 import { MessageContainer } from "../components/message-container";
 import { Suspense, useState } from "react";
 import { Fragment } from "@/generated/prisma/client";
+import { ProjectHeader } from "../components/project-header";
 
 interface Props {
   projectId: string;
@@ -26,6 +27,7 @@ export const ProjectView = ({ projectId }: Props) => {
           minSize={30}
           className="flex flex-col min-h-0"
         >
+          <ProjectHeader projectId={projectId} />
           <Suspense fallback={<div>Loading...</div>}>
             <MessageContainer
               projectId={projectId}

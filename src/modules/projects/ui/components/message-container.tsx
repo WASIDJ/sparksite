@@ -4,6 +4,7 @@ import { MessageCard } from "./message-card";
 import { Fragment } from "@/generated/prisma/client";
 import { MessageForm } from "./message-form";
 import { useEffect, useRef } from "react";
+import { MessageLoading } from "./message-loading";
 
 interface Props {
   projectId: string;
@@ -39,6 +40,8 @@ export const MessageContainer = ({
   useEffect(() => {
     bottomRef.current?.scrollIntoView();
   }, [messages.length]);
+  const lastMessage = messages[messages.length - 1];
+  const isLastMessageUser = lastMessage?.role === "USER";
   return (
     <div className="flex flex-col flex-1 min-h-0 h-full relative">
       <div className="flex-1 min-h-0 overflow-y-auto pt-2 pr-1 pb-4">
@@ -54,6 +57,7 @@ export const MessageContainer = ({
             type={message.type}
           />
         ))}
+        {isLastMessageUser && <MessageLoading />}
         <div ref={bottomRef} />
       </div>
       <div className="p-3 pt-0 bg-background">
