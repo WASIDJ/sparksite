@@ -75,5 +75,8 @@
   "trustedDependencies": [
     "sharp",
     "unrs-resolver"
-  ]
+  ],
+  "patchedDependencies": {
+    "@inngest/agent-kit@0.13.2": "patches/@inngest%2Fagent-kit@0.13.2.patch"
+  }
 }
