@@ -5,6 +5,7 @@ import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { CodeView } from "@/components/code-view";
 import { convertFilesToTreeItems } from "@/lib/utils";
+import { normalizeSandboxFiles } from "@/lib/sandbox-files";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -92,50 +93,52 @@ interface FileExplorerProps {
 }
 
 export const FileExplorer = ({ files }: FileExplorerProps) => {
+  const normalizedFiles = useMemo(() => normalizeSandboxFiles(files), [files]);
   const [copied, setCopied] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<string | null>(() => {
-    const fileKeys = Object.keys(files);
-    return fileKeys.length > 0 ? fileKeys[0] : null;
-  });
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const activeFile =
+    selectedFile && Object.hasOwn(normalizedFiles, selectedFile)
+      ? selectedFile
+      : (Object.keys(normalizedFiles)[0] ?? null);
 
   const treeData = useMemo(() => {
-    return convertFilesToTreeItems(files);
-  }, [files]);
+    return convertFilesToTreeItems(normalizedFiles);
+  }, [normalizedFiles]);
 
   const handleFileSelect = useCallback(
     (filePath: string) => {
-      if (files[filePath]) {
+      if (Object.hasOwn(normalizedFiles, filePath)) {
         setSelectedFile(filePath);
       }
     },
-    [files],
+    [normalizedFiles],
   );
 
   const handleCopy = useCallback(() => {
-    if (selectedFile) {
-      navigator.clipboard.writeText(files[selectedFile]);
+    if (activeFile) {
+      navigator.clipboard.writeText(normalizedFiles[activeFile]);
       setCopied(true);
       setTimeout(() => {
         setCopied(false);
       }, 2000);
     }
-  }, [selectedFile, files]);
+  }, [activeFile, normalizedFiles]);
 
   return (
     <ResizablePanelGroup orientation="horizontal">
       <ResizablePanel defaultSize={30} minSize={30} className="bg-sidebar">
         <TreeView
           data={treeData}
-          value={selectedFile}
+          value={activeFile}
           onSelect={handleFileSelect}
         />
       </ResizablePanel>
       <ResizableHandle className="hover:bg-primary transition-colors" />
       <ResizablePanel defaultSize={70} minSize={50}>
-        {selectedFile && files[selectedFile] ? (
+        {activeFile ? (
           <div className="h-full w-full flex flex-col">
             <div className="border-b bg-sidebar px-4 py-2 flex justify-between items-center gap-x-2">
-              <FileBreadcrumb filePath={selectedFile} />
+              <FileBreadcrumb filePath={activeFile} />
               <Hint text="Copy to clipboard" side="bottom">
                 <Button
                   variant="outline"
@@ -150,8 +153,8 @@ export const FileExplorer = ({ files }: FileExplorerProps) => {
             </div>
             <div className="flex-1 overflow-auto">
               <CodeView
-                code={files[selectedFile]}
-                lang={getLanguageFromExtension(selectedFile)}
+                code={normalizedFiles[activeFile]}
+                lang={getLanguageFromExtension(activeFile)}
               />
             </div>
           </div>

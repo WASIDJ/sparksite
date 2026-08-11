@@ -12,6 +12,10 @@ import { z } from "zod";
 import { PROMPT } from "@/prompt";
 import { lastAssisantMessageContent } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
+import {
+  normalizeSandboxFilePath,
+  normalizeSandboxFiles,
+} from "@/lib/sandbox-files";
 interface AgentState {
   summary: string;
   files: { [path: string]: string };
@@ -107,7 +111,9 @@ export const codeAgentFunction = inngest.createFunction(
           parameters: z.object({
             files: z.array(
               z.object({
-                path: z.string().describe("Absolute path to the file to write"),
+                path: z
+                  .string()
+                  .describe("Path relative to /home/user for the file to write"),
                 content: z.string().describe("The full file content to write"),
               }),
             ),
@@ -119,15 +125,26 @@ export const codeAgentFunction = inngest.createFunction(
             if (!files?.length)
               return { ok: false, error: "No files provided" };
 
+            const normalizedInputFiles = files.map((file) => ({
+              ...file,
+              path: normalizeSandboxFilePath(file.path),
+            }));
+            const invalidFile = normalizedInputFiles.find((file) => !file.path);
+            if (invalidFile) {
+              return { ok: false, error: "Invalid file path" };
+            }
+
             const iter = network?.state.results.length ?? 0;
-            const safePath = files[0].path.slice(-30).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const safePath = normalizedInputFiles[0].path
+              .slice(-30)
+              .replace(/[^a-zA-Z0-9_-]/g, "_");
             const stepId = `write-${iter}-${safePath}`;
 
             // step 内：只执行副作用并返回纯数据，不碰黑板
             const result = await step?.run(stepId, async () => {
               const sandbox = await getSandbox(sandboxId);
               const written: Record<string, string> = {};
-              for (const file of files) {
+              for (const file of normalizedInputFiles) {
                 await sandbox.files.write(file.path, file.content);
                 written[file.path] = file.content;
               }
@@ -138,7 +155,7 @@ export const codeAgentFunction = inngest.createFunction(
             if (result && typeof result === "object") {
               network.state.data.files = {
                 ...(network.state.data.files ?? {}),
-                ...result,
+                ...normalizeSandboxFiles(result),
               };
             }
 
@@ -151,7 +168,9 @@ export const codeAgentFunction = inngest.createFunction(
           description:
             "Edit an existing file in the sandbox by replacing an exact old string with new content. Fails if the old string is not found.",
           parameters: z.object({
-            path: z.string().describe("Absolute path to the file to edit"),
+            path: z
+              .string()
+              .describe("Path relative to /home/user for the file to edit"),
             old: z.string().describe("The exact text to find and replace"),
             new: z.string().describe("The replacement text"),
           }),
@@ -159,26 +178,33 @@ export const codeAgentFunction = inngest.createFunction(
             { path, old, new: next },
             { step, network }: Tool.Options<AgentState>,
           ) => {
+            const normalizedPath = normalizeSandboxFilePath(path);
+            if (!normalizedPath) {
+              return { ok: false, error: `Invalid file path: ${path}` };
+            }
+
             const iter = network?.state.results.length ?? 0;
-            const safePath = path.slice(-30).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const safePath = normalizedPath
+              .slice(-30)
+              .replace(/[^a-zA-Z0-9_-]/g, "_");
             const stepId = `edit-${iter}-${safePath}`;
 
             // step 内：只执行副作用并返回纯数据，不碰黑板
             const result = await step?.run(stepId, async () => {
               try {
                 const sandbox = await getSandbox(sandboxId);
-                const content = await sandbox.files.read(path);
+                const content = await sandbox.files.read(normalizedPath);
                 if (!content.includes(old)) {
                   return {
                     ok: false,
-                    error: `Old string not found in ${path}`,
+                    error: `Old string not found in ${normalizedPath}`,
                   };
                 }
                 const updated = content.replace(old, next);
-                await sandbox.files.write(path, updated);
-                return { ok: true, path, updated };
+                await sandbox.files.write(normalizedPath, updated);
+                return { ok: true, path: normalizedPath, updated };
               } catch (e) {
-                const msg = `Edit failed: ${e} \n path: ${path}`;
+                const msg = `Edit failed: ${e} \n path: ${normalizedPath}`;
                 console.error(msg);
                 return { ok: false, error: msg };
               }
@@ -223,9 +249,12 @@ export const codeAgentFunction = inngest.createFunction(
       },
     });
     const result = await network.run(event.data.value);
+    const normalizedFiles = normalizeSandboxFiles(
+      result.state.data.files ?? {},
+    );
     const isError =
       !result.state.data.summary ||
-      Object.keys(result.state.data.files ?? {}).length === 0;
+      Object.keys(normalizedFiles).length === 0;
     const sandboxUrl = await step.run("get-sandbox-url", async () => {
       const sandbox = await getSandbox(sandboxId);
       const host = sandbox.getHost(3000);
@@ -253,7 +282,7 @@ export const codeAgentFunction = inngest.createFunction(
             create: {
               sandboxUrl: sandboxUrl,
               title: "fragments",
-              files: result.state.data.files,
+              files: normalizedFiles,
             },
           },
         },
@@ -262,7 +291,7 @@ export const codeAgentFunction = inngest.createFunction(
     return {
       url: sandboxUrl,
       title: "fragments",
-      files: result.state.data.files,
+      files: normalizedFiles,
       summary: result.state.data.summary ?? "No summary generated",
     };
   },
