@@ -116,9 +116,9 @@ export const ProjectForm = () => {
               )}
             >
               {isPending ? (
-                <Loader2Icon className="size-4 animate-spin" />
+                <Loader2Icon suppressHydrationWarning className="size-4 animate-spin" />
               ) : (
-                <ArrowUpIcon />
+                <ArrowUpIcon suppressHydrationWarning />
               )}
             </Button>
           </div>
