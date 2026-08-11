@@ -92,6 +92,10 @@ export const codeAgentFunction = inngest.createFunction(
           name: "write",
           description:
             "Create or overwrite files in the sandbox with the given content (UTF-8).",
+          // DeepSeek can omit JSON escaping for quote characters embedded in
+          // generated TSX. Limit recovery to this text-heavy tool; executable
+          // tool arguments remain strict.
+          jsonParsing: { repairUnescapedStringQuotes: true },
           parameters: z.object({
             files: z.array(
               z.object({
