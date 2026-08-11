@@ -6,7 +6,17 @@ import { generateSlug } from "random-word-slugs";
 import z from "zod";
 
 export const projectRouter = createTRPCRouter({
-  // getMany
+  getMany: baseProcedure.query(async ({ ctx }) => {
+    const projects = await prisma.project.findMany({
+      where: {
+        userId: ctx.userID ?? "default-user-id",
+      },
+      orderBy: {
+        updatedAt: "desc",
+      },
+    });
+    return projects;
+  }),
   getOne: baseProcedure
     .input(
       z.object({
