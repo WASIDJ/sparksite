@@ -28,6 +28,7 @@ export const MessageForm = ({ projectId }: Props) => {
   const queryClient = useQueryClient();
   const form = useForm<z.infer<typeof formSchame>>({
     resolver: zodResolver(formSchame),
+    mode: "onChange",
     defaultValues: {
       value: "",
     },
