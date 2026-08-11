@@ -49,3 +49,6 @@ next-env.d.ts
 .pi
 
 .playwright-mcp
+
+# clerk configuration (can include secrets)
+/.clerk/
