@@ -1,7 +1,7 @@
 import { useClerk } from "@clerk/nextjs";
 import { useTRPC } from "@/trpc/client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import z from "zod";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { ArrowUpIcon, Loader2Icon } from "lucide-react";
+import { Usage } from "./usage";
 
 interface Props {
   projectId: string;
@@ -28,6 +29,9 @@ export const MessageForm = ({ projectId }: Props) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const clerk = useClerk();
+
+  const { data: usage } = useQuery(trpc.usage.status.queryOptions());
+
   const form = useForm<z.infer<typeof formSchame>>({
     resolver: zodResolver(formSchame),
     mode: "onChange",
@@ -44,6 +48,7 @@ export const MessageForm = ({ projectId }: Props) => {
             projectId: projectId,
           }),
         });
+        queryClient.invalidateQueries(trpc.usage.status.queryOptions());
       },
       onError: (error) => {
         toast.error(error.message);
@@ -66,9 +71,15 @@ export const MessageForm = ({ projectId }: Props) => {
   const [isFocused, setIsFocused] = useState(false);
   const isPending = createMessage.isPending;
   const isButtonDisabled = isPending || !form.formState.isValid;
-  const showUsage = false;
+  const showUsage = !!usage;
   return (
     <Form {...form}>
+      {showUsage && (
+        <Usage
+          points={usage.remainingPoints}
+          msBeforeNext={usage.msBeforeNext}
+        />
+      )}
       <form
         onSubmit={form.handleSubmit(onSubmit)}
         className={cn(
@@ -118,7 +129,10 @@ export const MessageForm = ({ projectId }: Props) => {
             )}
           >
             {isPending ? (
-              <Loader2Icon suppressHydrationWarning className="size-4 animate-spin" />
+              <Loader2Icon
+                suppressHydrationWarning
+                className="size-4 animate-spin"
+              />
             ) : (
               <ArrowUpIcon suppressHydrationWarning />
             )}
