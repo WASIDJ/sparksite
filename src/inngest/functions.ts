@@ -10,14 +10,18 @@ import Sandbox from "e2b";
 import { getSandbox } from "./utils";
 import { z } from "zod";
 import { PROMPT } from "@/prompt";
-import { lastAssisantMessageContent } from "@/lib/utils";
+import {
+  lastAssistantMessageContent,
+  resolveAgentOutcome,
+} from "@/lib/agent-summary";
 import { prisma } from "@/lib/prisma";
 import {
   normalizeSandboxFilePath,
   normalizeSandboxFiles,
 } from "@/lib/sandbox-files";
 interface AgentState {
-  summary: string;
+  summary?: string;
+  lastAssistantText?: string;
   files: { [path: string]: string };
 }
 export const codeAgentFunction = inngest.createFunction(
@@ -225,10 +229,11 @@ export const codeAgentFunction = inngest.createFunction(
       ],
       lifecycle: {
         onResponse: async ({ result, network }) => {
-          const lastAssisantMessageText = lastAssisantMessageContent(result);
-          if (lastAssisantMessageText && network) {
-            if (lastAssisantMessageText.includes("<task_summary>")) {
-              network.state.data.summary = lastAssisantMessageText;
+          const lastAssistantText = lastAssistantMessageContent(result);
+          if (lastAssistantText && network) {
+            network.state.data.lastAssistantText = lastAssistantText;
+            if (lastAssistantText.includes("<task_summary>")) {
+              network.state.data.summary = lastAssistantText;
             }
           }
           return result;
@@ -252,9 +257,12 @@ export const codeAgentFunction = inngest.createFunction(
     const normalizedFiles = normalizeSandboxFiles(
       result.state.data.files ?? {},
     );
-    const isError =
-      !result.state.data.summary ||
-      Object.keys(normalizedFiles).length === 0;
+    const fileCount = Object.keys(normalizedFiles).length;
+    const { isError, summary } = resolveAgentOutcome({
+      summary: result.state.data.summary,
+      lastAssistantText: result.state.data.lastAssistantText,
+      fileCount,
+    });
     const sandboxUrl = await step.run("get-sandbox-url", async () => {
       const sandbox = await getSandbox(sandboxId);
       const host = sandbox.getHost(3000);
@@ -265,8 +273,7 @@ export const codeAgentFunction = inngest.createFunction(
         return await prisma.message.create({
           data: {
             projectId: event.data.projectId,
-            content:
-              "No summary generated or no files created. Please check the logs for more details.",
+            content: "No files were created. Please check the logs for more details.",
             role: "ASSISTANT",
             type: "RESULT",
           },
@@ -275,7 +282,7 @@ export const codeAgentFunction = inngest.createFunction(
       return await prisma.message.create({
         data: {
           projectId: event.data.projectId,
-          content: result.state.data.summary ?? "No summary generated",
+          content: summary,
           role: "ASSISTANT",
           type: "RESULT",
           fragment: {
@@ -292,7 +299,7 @@ export const codeAgentFunction = inngest.createFunction(
       url: sandboxUrl,
       title: "fragments",
       files: normalizedFiles,
-      summary: result.state.data.summary ?? "No summary generated",
+      summary,
     };
   },
 );
