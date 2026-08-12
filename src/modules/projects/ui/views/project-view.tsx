@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useAuth } from "@clerk/nextjs";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -11,9 +13,10 @@ import { Fragment } from "@/generated/prisma/client";
 import { ProjectHeader } from "../components/project-header";
 import { FragmentWeb } from "../components/fragment-web";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CodeIcon, EyeIcon } from "lucide-react";
+import { CodeIcon, CrownIcon, EyeIcon } from "lucide-react";
 import { UserControl } from "@/components/user-control";
 import { FileExplorer } from "@/components/file-explorer";
+import { Button } from "@/components/ui/button";
 
 interface Props {
   projectId: string;
@@ -21,6 +24,10 @@ interface Props {
 export const ProjectView = ({ projectId }: Props) => {
   const [activeFragment, setActiveFragment] = useState<Fragment | null>(null);
   const [tabState, setTabState] = useState<"preview" | "code">("preview");
+
+  const { has } = useAuth();
+  const hasProAccess = has?.({ plan: "pro" });
+
   return (
     <div className="h-screen" suppressHydrationWarning>
       <ResizablePanelGroup
@@ -60,14 +67,20 @@ export const ProjectView = ({ projectId }: Props) => {
                 </TabsTrigger>
               </TabsList>
               <div className="ml-auto flex items-center gap-x-2">
-                {/* TODO: Add subscription check */}
-                {/* {!hasProAccess && (
-                  <Button asChild size="sm" variant="tertiary">
-                    <Link href="/pricing">
-                      <CrownIcon /> Upgrade
-                    </Link>
-                  </Button>
-                )} */}
+                {!hasProAccess && (
+                  <Button
+                    render={({ className }) => (
+                      <Link
+                        href="/pricing"
+                        className={`${className} flex items-center gap-2`}
+                      >
+                        <CrownIcon /> Upgrade
+                      </Link>
+                    )}
+                    size="sm"
+                    variant="tertiary"
+                  />
+                )}
                 <UserControl />
               </div>
             </div>
