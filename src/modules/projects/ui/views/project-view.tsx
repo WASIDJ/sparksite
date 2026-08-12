@@ -17,6 +17,7 @@ import { CodeIcon, CrownIcon, EyeIcon } from "lucide-react";
 import { UserControl } from "@/components/user-control";
 import { FileExplorer } from "@/components/file-explorer";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 interface Props {
   projectId: string;
@@ -24,6 +25,7 @@ interface Props {
 export const ProjectView = ({ projectId }: Props) => {
   const [activeFragment, setActiveFragment] = useState<Fragment | null>(null);
   const [tabState, setTabState] = useState<"preview" | "code">("preview");
+  const { t } = useI18n();
 
   const { has } = useAuth();
   const hasProAccess = has?.({ plan: "pro" });
@@ -41,7 +43,7 @@ export const ProjectView = ({ projectId }: Props) => {
           className="flex flex-col min-h-0"
         >
           <ProjectHeader projectId={projectId} />
-          <Suspense fallback={<div>Loading...</div>}>
+          <Suspense fallback={<div>{t("common.loading")}</div>}>
             <MessageContainer
               projectId={projectId}
               activeFragment={activeFragment}
@@ -60,10 +62,10 @@ export const ProjectView = ({ projectId }: Props) => {
             <div className="w-full flex items-center p-2 border-b gap-x-2">
               <TabsList className="h-8 p-0 border rounded-md">
                 <TabsTrigger value="preview" className="rounded-md">
-                  <EyeIcon /> <span>Demo</span>
+                  <EyeIcon /> <span>{t("project.demoTab")}</span>
                 </TabsTrigger>
                 <TabsTrigger value="code" className="rounded-md">
-                  <CodeIcon /> <span>Code</span>
+                  <CodeIcon /> <span>{t("project.codeTab")}</span>
                 </TabsTrigger>
               </TabsList>
               <div className="ml-auto flex items-center gap-x-2">
@@ -74,7 +76,7 @@ export const ProjectView = ({ projectId }: Props) => {
                         href="/pricing"
                         className={`${className} flex items-center gap-2`}
                       >
-                        <CrownIcon /> Upgrade
+                        <CrownIcon /> {t("common.upgrade")}
                       </Link>
                     )}
                     size="sm"

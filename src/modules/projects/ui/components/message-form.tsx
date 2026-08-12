@@ -11,29 +11,37 @@ import TextareaAutosize from "react-textarea-autosize";
 import { Form, FormField } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ArrowUpIcon, Loader2Icon } from "lucide-react";
 import { Usage } from "./usage";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 interface Props {
   projectId: string;
 }
-const formSchame = z.object({
-  value: z
-    .string()
-    .min(1, "Message cannot be empty")
-    .max(2000, "Message cannot be longer than 2000 characters"),
-});
+
 export const MessageForm = ({ projectId }: Props) => {
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
   const clerk = useClerk();
+  const { t } = useI18n();
 
   const { data: usage } = useQuery(trpc.usage.status.queryOptions());
 
-  const form = useForm<z.infer<typeof formSchame>>({
-    resolver: zodResolver(formSchame),
+  const formSchema = useMemo(
+    () =>
+      z.object({
+        value: z
+          .string()
+          .min(1, t("project.validationEmpty"))
+          .max(2000, t("project.validationMax")),
+      }),
+    [t],
+  );
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
     mode: "onChange",
     defaultValues: {
       value: "",
@@ -62,7 +70,7 @@ export const MessageForm = ({ projectId }: Props) => {
       },
     }),
   );
-  const onSubmit = async (value: z.infer<typeof formSchame>) => {
+  const onSubmit = async (value: z.infer<typeof formSchema>) => {
     await createMessage.mutateAsync({
       value: value.value,
       projectId,
@@ -100,7 +108,7 @@ export const MessageForm = ({ projectId }: Props) => {
                 onBlur={() => setIsFocused(false)}
                 minRows={1}
                 maxRows={4}
-                placeholder="What would you like to build?"
+                placeholder={t("project.inputPlaceholder")}
                 className="w-full focus:outline-none resize-none bg-transparent text-sm h-auto overflow-hidden min-h-9"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -117,7 +125,7 @@ export const MessageForm = ({ projectId }: Props) => {
             <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
               <span>&#8984;</span>Enter
             </kbd>
-            &nbsp;to submit
+            &nbsp;{t("home.submitHint")}
           </div>
           <Button
             type="submit"

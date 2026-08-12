@@ -5,9 +5,11 @@ import { dark } from "@clerk/themes";
 import { PricingTable } from "@clerk/nextjs";
 
 import { useCurrentTheme } from "@/hooks/use-current-theme";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 const Page = () => {
   const currentTheme = useCurrentTheme();
+  const { t } = useI18n();
 
   return (
     <div className="flex flex-col max-w-3xl mx-auto w-full">
@@ -21,9 +23,11 @@ const Page = () => {
             className="hidden md:block"
           />
         </div>
-        <h1 className="text-xl md:text-3xl font-bold text-center">Pricing</h1>
+        <h1 className="text-xl md:text-3xl font-bold text-center">
+          {t("pricing.title")}
+        </h1>
         <p className="text-muted-foreground text-center text-sm md:text-base">
-          Choose the plan that fits your needs
+          {t("pricing.subtitle")}
         </p>
         <PricingTable
           appearance={{

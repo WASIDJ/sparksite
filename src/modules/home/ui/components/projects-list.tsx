@@ -8,10 +8,12 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useTRPC } from "@/trpc/client";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 export const ProjectsList = () => {
   const trpc = useTRPC();
   const { user } = useUser();
+  const { t, dateLocale } = useI18n();
   const { data: projects } = useQuery(trpc.projects.getMany.queryOptions());
 
   if (!user) return null;
@@ -19,12 +21,12 @@ export const ProjectsList = () => {
   return (
     <div className="w-full bg-white dark:bg-sidebar rounded-xl p-8 border flex flex-col gap-y-6 sm:gap-y-4">
       <h2 className="text-2xl font-semibold">
-        {user?.firstName}&apos;s SparkSites
+        {t("home.userProjectsTitle", { name: user?.firstName || "" })}
       </h2>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
         {projects?.length === 0 && (
           <div className="col-span-full text-center">
-            <p className="text-sm text-muted-foreground">No projects found</p>
+            <p className="text-sm text-muted-foreground">{t("home.noProjects")}</p>
           </div>
         )}
         {projects?.map((project) => (
@@ -49,6 +51,7 @@ export const ProjectsList = () => {
                 <p className="text-sm text-muted-foreground">
                   {formatDistanceToNow(project.updatedAt, {
                     addSuffix: true,
+                    locale: dateLocale,
                   })}
                 </p>
               </div>

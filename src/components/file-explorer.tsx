@@ -20,6 +20,7 @@ import {
   BreadcrumbEllipsis,
 } from "@/components/ui/breadcrumb";
 import { TreeView } from "./tree-view";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 type FileCollection = { [path: string]: string };
 
@@ -93,6 +94,7 @@ interface FileExplorerProps {
 }
 
 export const FileExplorer = ({ files }: FileExplorerProps) => {
+  const { t } = useI18n();
   const normalizedFiles = useMemo(() => normalizeSandboxFiles(files), [files]);
   const [copied, setCopied] = useState(false);
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
@@ -139,7 +141,7 @@ export const FileExplorer = ({ files }: FileExplorerProps) => {
           <div className="h-full w-full flex flex-col">
             <div className="border-b bg-sidebar px-4 py-2 flex justify-between items-center gap-x-2">
               <FileBreadcrumb filePath={activeFile} />
-              <Hint text="Copy to clipboard" side="bottom">
+              <Hint text={t("fileExplorer.copyClipboard")} side="bottom">
                 <Button
                   variant="outline"
                   size="icon"
@@ -160,7 +162,7 @@ export const FileExplorer = ({ files }: FileExplorerProps) => {
           </div>
         ) : (
           <div className="flex h-full items-center justify-center text-muted-foreground">
-            Select a file to view it&apos;s content
+            {t("fileExplorer.selectFile")}
           </div>
         )}
       </ResizablePanel>

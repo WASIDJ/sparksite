@@ -1,22 +1,15 @@
 import Image from "next/image";
 import { useState, useEffect } from "react";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 const ShimmerMessages = () => {
-  const messages = [
-    "Thinking...",
-    "Loading...",
-    "Generating...",
-    "Analyzing your request...",
-    "Building your website...",
-    "Crafting components...",
-    "Optimizing layout...",
-    "Adding final touches...",
-    "Almost ready...",
-  ];
+  const { t } = useI18n();
+  const messages: string[] = t("project.shimmerMessages") || [];
 
   const [currentMessageIndex, setCurrentMessageIndex] = useState(0);
 
   useEffect(() => {
+    if (!messages.length) return;
     const interval = setInterval(() => {
       setCurrentMessageIndex((prev) => (prev + 1) % messages.length);
     }, 2000);
@@ -27,7 +20,7 @@ const ShimmerMessages = () => {
   return (
     <div className="flex items-center gap-2">
       <span className="text-base text-muted-foreground animate-pulse">
-        {messages[currentMessageIndex]}
+        {messages[currentMessageIndex] || ""}
       </span>
     </div>
   );

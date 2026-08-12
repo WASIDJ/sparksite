@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -16,13 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormField } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { PROJECT_TEMPLATES } from "../../constants";
-
-const formSchema = z.object({
-  value: z
-    .string()
-    .min(1, "Message cannot be empty")
-    .max(1000, "Message cannot exceed 1000 characters"),
-});
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 export const ProjectForm = () => {
   const [isFocused, setIsFocused] = useState(false);
@@ -30,6 +24,18 @@ export const ProjectForm = () => {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const clerk = useClerk();
+  const { t } = useI18n();
+
+  const formSchema = useMemo(
+    () =>
+      z.object({
+        value: z
+          .string()
+          .min(1, t("home.validationEmpty"))
+          .max(1000, t("home.validationMax")),
+      }),
+    [t],
+  );
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -96,7 +102,7 @@ export const ProjectForm = () => {
                 minRows={2}
                 maxRows={8}
                 className="pt-4 resize-none border-none w-full outline-none bg-transparent"
-                placeholder="What would you like to build?"
+                placeholder={t("home.inputPlaceholder")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                     e.preventDefault();
@@ -111,7 +117,7 @@ export const ProjectForm = () => {
               <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
                 <span>&#8984;</span>Enter
               </kbd>
-              &nbsp;to submit
+              &nbsp;{t("home.submitHint")}
             </div>
             <Button
               type="submit"
@@ -122,7 +128,10 @@ export const ProjectForm = () => {
               )}
             >
               {isPending ? (
-                <Loader2Icon suppressHydrationWarning className="size-4 animate-spin" />
+                <Loader2Icon
+                  suppressHydrationWarning
+                  className="size-4 animate-spin"
+                />
               ) : (
                 <ArrowUpIcon suppressHydrationWarning />
               )}
@@ -130,17 +139,23 @@ export const ProjectForm = () => {
           </div>
         </form>
         <div className="flex-wrap justify-center gap-2 hidden md:flex max-w-3xl">
-          {PROJECT_TEMPLATES.map((template) => (
-            <Button
-              key={template.title}
-              variant="outline"
-              size="sm"
-              className="bg-white dark:bg-sidebar"
-              onClick={() => onSelect(template.prompt)}
-            >
-              {template.emoji} {template.title}
-            </Button>
-          ))}
+          {PROJECT_TEMPLATES.map((template) => {
+            const translatedTitle =
+              t(`home.templates.${template.id}.title`) || template.defaultTitle;
+            const translatedPrompt =
+              t(`home.templates.${template.id}.prompt`) || template.defaultPrompt;
+            return (
+              <Button
+                key={template.id}
+                variant="outline"
+                size="sm"
+                className="bg-white dark:bg-sidebar"
+                onClick={() => onSelect(translatedPrompt)}
+              >
+                {template.emoji} {translatedTitle}
+              </Button>
+            );
+          })}
         </div>
       </section>
     </Form>

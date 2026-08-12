@@ -8,9 +8,12 @@ import { useScroll } from "@/hooks/use-scroll";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { UserControl } from "@/components/user-control";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 export const Navbar = () => {
   const isScrolled = useScroll();
+  const { t } = useI18n();
 
   return (
     <nav
@@ -24,21 +27,24 @@ export const Navbar = () => {
           <Image src="/logo.svg" alt="SparkSite" width={24} height={24} />
           <span className="font-semibold text-lg">SparkSite</span>
         </Link>
-        <Show when="signed-out">
-          <div className="flex gap-2">
-            <SignUpButton>
-              <Button variant="outline" size="sm">
-                Sign up
-              </Button>
-            </SignUpButton>
-            <SignInButton>
-              <Button size="sm">Sign in</Button>
-            </SignInButton>
-          </div>
-        </Show>
-        <Show when="signed-in">
-          <UserControl showName />
-        </Show>
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher variant="outline" size="sm" />
+          <Show when="signed-out">
+            <div className="flex gap-2">
+              <SignUpButton>
+                <Button variant="outline" size="sm">
+                  {t("common.signUp")}
+                </Button>
+              </SignUpButton>
+              <SignInButton>
+                <Button size="sm">{t("common.signIn")}</Button>
+              </SignInButton>
+            </div>
+          </Show>
+          <Show when="signed-in">
+            <UserControl showName />
+          </Show>
+        </div>
       </div>
     </nav>
   );

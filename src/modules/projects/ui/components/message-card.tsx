@@ -5,6 +5,7 @@ import { ChevronRightIcon, Code2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Fragment, MessageRole, MessageType } from "@/generated/prisma/client";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 interface UserMessageProps {
   content: string;
@@ -31,6 +32,8 @@ const FragmentCard = ({
   isActiveFragment,
   onFragmentClick,
 }: FragmentCardProps) => {
+  const { t } = useI18n();
+
   return (
     <button
       className={cn(
@@ -46,7 +49,7 @@ const FragmentCard = ({
         <span className="text-sm font-medium line-clamp-1">
           {fragment.title}
         </span>
-        <span className="text-sm">Preview</span>
+        <span className="text-sm">{t("project.preview")}</span>
       </div>
       <div className="flex items-center justify-center mt-0.5">
         <ChevronRightIcon className="size-4" suppressHydrationWarning />
@@ -72,6 +75,8 @@ const AssistantMessage = ({
   onFragmentClick,
   type,
 }: AssistantMessageProps) => {
+  const { dateLocale } = useI18n();
+
   return (
     <div
       className={cn(
@@ -97,7 +102,7 @@ const AssistantMessage = ({
           className="text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
           suppressHydrationWarning
         >
-          {format(createdAt, "HH:mm 'on' MMM dd, yyyy")}
+          {format(createdAt, "yyyy-MM-dd HH:mm", { locale: dateLocale })}
         </span>
       </div>
       <div className="pl-8.5 flex flex-col gap-y-4">
