@@ -1,3 +1,4 @@
+import { useClerk } from "@clerk/nextjs";
 import { useTRPC } from "@/trpc/client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +27,7 @@ export const MessageForm = ({ projectId }: Props) => {
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const clerk = useClerk();
   const form = useForm<z.infer<typeof formSchame>>({
     resolver: zodResolver(formSchame),
     mode: "onChange",
@@ -45,7 +47,10 @@ export const MessageForm = ({ projectId }: Props) => {
       },
       onError: (error) => {
         toast.error(error.message);
-        // 重定向到 付费页面
+        if (error.data?.code === "UNAUTHORIZED") {
+          clerk.openSignIn();
+          return;
+        }
         if (error.data?.code === "TOO_MANY_REQUESTS") {
           router.push("/pricing");
         }

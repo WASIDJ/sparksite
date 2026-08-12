@@ -1,11 +1,9 @@
 import { SignIn } from "@clerk/nextjs";
 
-const Page = () => {
+export default function SignInPage() {
   return (
-    <div className="flex items-center justify-center min-h-[calc(100vh-8rem)]">
+    <div className="flex min-h-screen items-center justify-center">
       <SignIn />
     </div>
   );
-};
-
-export default Page;
+}

@@ -9,6 +9,7 @@ import TextareaAutosize from "react-textarea-autosize";
 import z from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useClerk } from "@clerk/nextjs";
 
 import { useTRPC } from "@/trpc/client";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,8 @@ export const ProjectForm = () => {
   const router = useRouter();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const clerk = useClerk();
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
@@ -40,12 +43,15 @@ export const ProjectForm = () => {
     trpc.projects.create.mutationOptions({
       onSuccess: (data) => {
         queryClient.invalidateQueries(trpc.projects.getMany.queryOptions());
-        // TODO : usage invalidation
+        // TODO: queryClient.invalidateQueries(trpc.usage.get.queryOptions()); (when usage router is added)
         router.push(`/projects/${data.id}`);
       },
       onError: (error) => {
         toast.error(error.message);
-        // TODO : clerk login
+        if (error.data?.code === "UNAUTHORIZED") {
+          clerk.openSignIn();
+          return;
+        }
         if (error.data?.code === "TOO_MANY_REQUESTS") {
           router.push("/pricing");
         }

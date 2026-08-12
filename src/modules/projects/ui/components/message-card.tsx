@@ -92,7 +92,7 @@ const AssistantMessage = ({
           className="shrink-0"
           suppressHydrationWarning
         />
-        <span className="text-sm font-medium">Vibe</span>
+        <span className="text-sm font-medium">SparkSite</span>
         <span
           className="text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
           suppressHydrationWarning

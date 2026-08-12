@@ -12,7 +12,7 @@ const Page = () => {
         <div className="flex flex-col items-center">
           <Image
             src="/logo.svg"
-            alt="Vibe"
+            alt="SparkSite"
             width={50}
             height={50}
             className="hidden md:block"
@@ -20,7 +20,7 @@ const Page = () => {
           />
         </div>
         <h1 className="text-2xl md:text-5xl font-bold text-center">
-          Build something with Vibe
+          Build something with SparkSite
         </h1>
         <p className="text-lg md:text-xl text-muted-foreground text-center">
           Create apps and websites by chatting with AI

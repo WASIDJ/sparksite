@@ -1,11 +1,12 @@
-import { initTRPC } from "@trpc/server";
+import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
-export const createTRPCContext = (opts?: { userID?: string }) => {
-  // prefer provided value, fall back to env var, otherwise null to avoid hardcoding
+
+export const createTRPCContext = (opts?: { userId?: string | null }) => {
   return {
-    userID: opts?.userID ?? process.env.USER_ID ?? null,
+    userId: opts?.userId ?? null,
   };
 };
+
 const t = initTRPC.context<typeof createTRPCContext>().create({
   transformer: superjson,
 });
@@ -13,3 +14,18 @@ const t = initTRPC.context<typeof createTRPCContext>().create({
 export const createTRPCRouter = t.router;
 export const createCallerFactory = t.createCallerFactory;
 export const baseProcedure = t.procedure;
+
+export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
+  if (!ctx.userId) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "You must be signed in to perform this action",
+    });
+  }
+  return next({
+    ctx: {
+      ...ctx,
+      userId: ctx.userId,
+    },
+  });
+});
