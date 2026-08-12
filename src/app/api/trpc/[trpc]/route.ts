@@ -1,12 +1,18 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { createTRPCContext } from "@/trpc/init";
 import { appRouter } from "@/trpc/routers/_app";
+import { auth } from "@clerk/nextjs/server";
 
-const handler = (req: Request) =>
-  fetchRequestHandler({
+const handler = async (req: Request) => {
+  return fetchRequestHandler({
     endpoint: "/api/trpc",
     req,
     router: appRouter,
-    createContext: () => createTRPCContext({}),
+    createContext: async () => {
+      const authData = await auth();
+      return createTRPCContext({ userId: authData.userId });
+    },
   });
+};
+
 export { handler as GET, handler as POST };

@@ -1,15 +1,15 @@
 import { inngest } from "@/inngest/client";
 import { prisma } from "@/lib/prisma";
-import { baseProcedure, createTRPCRouter } from "@/trpc/init";
+import { protectedProcedure, createTRPCRouter } from "@/trpc/init";
 import { TRPCError } from "@trpc/server";
 import { generateSlug } from "random-word-slugs";
 import z from "zod";
 
 export const projectRouter = createTRPCRouter({
-  getMany: baseProcedure.query(async ({ ctx }) => {
+  getMany: protectedProcedure.query(async ({ ctx }) => {
     const projects = await prisma.project.findMany({
       where: {
-        userId: ctx.userID ?? "default-user-id",
+        userId: ctx.userId,
       },
       orderBy: {
         updatedAt: "desc",
@@ -17,16 +17,17 @@ export const projectRouter = createTRPCRouter({
     });
     return projects;
   }),
-  getOne: baseProcedure
+  getOne: protectedProcedure
     .input(
       z.object({
         id: z.string().min(1, "Project ID cannot be empty"),
       }),
     )
-    .query(async ({ input }) => {
-      const existingProject = await prisma.project.findUnique({
+    .query(async ({ ctx, input }) => {
+      const existingProject = await prisma.project.findFirst({
         where: {
           id: input.id,
+          userId: ctx.userId,
         },
       });
       if (!existingProject) {
@@ -37,7 +38,7 @@ export const projectRouter = createTRPCRouter({
       }
       return existingProject;
     }),
-  create: baseProcedure
+  create: protectedProcedure
     .input(
       z.object({
         value: z
@@ -50,7 +51,7 @@ export const projectRouter = createTRPCRouter({
       const createProject = await prisma.project.create({
         data: {
           name: generateSlug(2, { format: "title" }),
-          userId: ctx.userID ?? "default-user-id",
+          userId: ctx.userId,
           messages: {
             create: {
               content: input.value,
