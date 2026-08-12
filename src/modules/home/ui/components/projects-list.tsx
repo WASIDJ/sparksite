@@ -39,6 +39,7 @@ export const ProjectsList = () => {
                 width={32}
                 height={32}
                 className="object-contain"
+                suppressHydrationWarning
               />
               <div className="flex flex-col">
                 <h3 className="truncate font-medium">{project.name}</h3>
