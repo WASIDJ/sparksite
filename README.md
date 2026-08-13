@@ -47,19 +47,19 @@ sequenceDiagram
     participant API as tRPC / API
     participant Flow as Inngest Workflow
     participant Agent as DeepSeek Code Agent
-    participant Box as E2B Sandbox
+    participant Sandbox as E2B Sandbox
 
     User->>UI: 用自然语言描述应用
     UI->>API: 创建项目并提交任务
     API->>Flow: 触发持久化生成流程
     loop 分析、编写与验证
         Flow->>Agent: 提供上下文和工具结果
-        Agent->>Box: 读写文件 / 执行命令
-        Box-->>Agent: 返回源码、日志和运行状态
+        Agent->>Sandbox: 读写文件 / 执行命令
+        Sandbox-->>Agent: 返回源码、日志和运行状态
     end
     Flow-->>API: 保存消息、文件快照和预览地址
     API-->>UI: 返回生成结果
-    Box-->>UI: 提供实时交互预览
+    Sandbox-->>UI: 提供实时交互预览
 ```
 
 ## 🖼️ 产品预览

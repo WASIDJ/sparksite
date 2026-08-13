@@ -47,19 +47,19 @@ sequenceDiagram
     participant API as tRPC / API
     participant Flow as Inngest Workflow
     participant Agent as DeepSeek Code Agent
-    participant Box as E2B Sandbox
+    participant Sandbox as E2B Sandbox
 
     User->>UI: Describe an app in natural language
     UI->>API: Create a project and submit the task
     API->>Flow: Trigger the durable generation workflow
     loop Analyze, implement, and verify
         Flow->>Agent: Provide context and tool results
-        Agent->>Box: Read/write files and run commands
-        Box-->>Agent: Return source, logs, and runtime state
+        Agent->>Sandbox: Read/write files and run commands
+        Sandbox-->>Agent: Return source, logs, and runtime state
     end
     Flow-->>API: Save messages, file snapshots, and preview URL
     API-->>UI: Return the generated result
-    Box-->>UI: Serve the interactive preview
+    Sandbox-->>UI: Serve the interactive preview
 ```
 
 ## 🖼️ Product preview
