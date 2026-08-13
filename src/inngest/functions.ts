@@ -1,15 +1,17 @@
 import {
   createAgent,
   createNetwork,
+  createState,
   createTool,
+  Message,
   Tool,
 } from "@inngest/agent-kit";
 import { inngest } from "./client";
 import { deepseek } from "@inngest/ai";
 import Sandbox from "e2b";
-import { getSandbox } from "./utils";
+import { getSandbox, parseAgentOutput } from "./utils";
 import { z } from "zod";
-import { PROMPT } from "@/prompt";
+import { FRAGMENT_TITLE_PROMPT, PROMPT, RESPONSE_PROMPT } from "@/prompt";
 import {
   lastAssistantMessageContent,
   resolveAgentOutcome,
@@ -20,7 +22,7 @@ import {
   normalizeSandboxFiles,
 } from "@/lib/sandbox-files";
 interface AgentState {
-  summary?: string;
+  summary: string;
   lastAssistantText?: string;
   files: { [path: string]: string };
 }
@@ -31,6 +33,39 @@ export const codeAgentFunction = inngest.createFunction(
       const sandbox = await Sandbox.create("sparksite-nextjs-test-2");
       return sandbox.sandboxId;
     });
+    const prevMessages = await step.run("get-previous-messages", async () => {
+      const formattedMessages: Message[] = [];
+      const messages = await prisma.message.findMany({
+        where: {
+          projectId: event.data.projectId,
+        },
+        orderBy: {
+          createdAt: "desc", //TODO: 不知道 llm 理解上下文 的顺序
+        },
+        take: 5,
+      });
+
+      messages.forEach((m) => {
+        formattedMessages.push({
+          type: "text",
+          role: m.role === "ASSISTANT" ? "assistant" : "user",
+          content: m.content,
+        });
+      });
+
+      return formattedMessages.reverse(); // 反转回时间正序
+    });
+
+    const state = createState<AgentState>(
+      {
+        summary: "",
+        files: {},
+      },
+      {
+        messages: prevMessages,
+      },
+    );
+
     const codeAgent = createAgent<AgentState>({
       name: "code-agent",
       description: "An expert code agent",
@@ -44,9 +79,14 @@ export const codeAgentFunction = inngest.createFunction(
           parameters: z.object({
             command: z.string().describe("The bash command to run"),
           }),
-          handler: async ({ command }, { step, network }: Tool.Options<AgentState>) => {
+          handler: async (
+            { command },
+            { step, network }: Tool.Options<AgentState>,
+          ) => {
             const iter = network?.state.results.length ?? 0;
-            const safeCmd = command.slice(0, 30).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const safeCmd = command
+              .slice(0, 30)
+              .replace(/[^a-zA-Z0-9_-]/g, "_");
             const stepId = `bash-${iter}-${safeCmd}`;
 
             return await step?.run(stepId, async () => {
@@ -81,12 +121,17 @@ export const codeAgentFunction = inngest.createFunction(
               z.string().describe("Absolute path to the file to read"),
             ),
           }),
-          handler: async ({ files }, { step, network }: Tool.Options<AgentState>) => {
+          handler: async (
+            { files },
+            { step, network }: Tool.Options<AgentState>,
+          ) => {
             if (!files?.length)
               return { ok: false, error: "No files provided" };
 
             const iter = network?.state.results.length ?? 0;
-            const safePath = files[0].slice(-30).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const safePath = files[0]
+              .slice(-30)
+              .replace(/[^a-zA-Z0-9_-]/g, "_");
             const stepId = `read-${iter}-${safePath}`;
 
             return await step?.run(stepId, async () => {
@@ -117,7 +162,9 @@ export const codeAgentFunction = inngest.createFunction(
               z.object({
                 path: z
                   .string()
-                  .describe("Path relative to /home/user for the file to write"),
+                  .describe(
+                    "Path relative to /home/user for the file to write",
+                  ),
                 content: z.string().describe("The full file content to write"),
               }),
             ),
@@ -245,6 +292,7 @@ export const codeAgentFunction = inngest.createFunction(
       name: "code-agent-network",
       agents: [codeAgent],
       maxIter: 20,
+      defaultState: state,
       router: async ({ network }) => {
         const summary = network.state.data.summary;
         if (summary) {
@@ -253,7 +301,26 @@ export const codeAgentFunction = inngest.createFunction(
         return codeAgent; // Continue with the same agent if no summary found
       },
     });
-    const result = await network.run(event.data.value);
+    const result = await network.run(event.data.value, { state });
+    const responseGenerator = createAgent<AgentState>({
+      name: "response-generator",
+      description: "A response generator",
+      system: RESPONSE_PROMPT,
+      model: deepseek({ model: "deepseek-v4-flash" }),
+    });
+    const fragmentTitleGenerator = createAgent({
+      name: "fragment-title-generator",
+      description: "A fragment title generator",
+      system: FRAGMENT_TITLE_PROMPT,
+      model: deepseek({ model: "deepseek-v4-flash" }),
+    });
+    const { output: fragmentTitleOuput } = await fragmentTitleGenerator.run(
+      result.state.data.summary,
+    );
+    const { output: responseOuput } = await responseGenerator.run(
+      result.state.data.summary,
+    );
+
     const normalizedFiles = normalizeSandboxFiles(
       result.state.data.files ?? {},
     );
@@ -273,7 +340,8 @@ export const codeAgentFunction = inngest.createFunction(
         return await prisma.message.create({
           data: {
             projectId: event.data.projectId,
-            content: "No files were created. Please check the logs for more details.",
+            content:
+              "No files were created. Please check the logs for more details.",
             role: "ASSISTANT",
             type: "RESULT",
           },
@@ -282,13 +350,13 @@ export const codeAgentFunction = inngest.createFunction(
       return await prisma.message.create({
         data: {
           projectId: event.data.projectId,
-          content: summary,
+          content: parseAgentOutput(responseOuput),
           role: "ASSISTANT",
           type: "RESULT",
           fragment: {
             create: {
               sandboxUrl: sandboxUrl,
-              title: "fragments",
+              title: parseAgentOutput(fragmentTitleOuput),
               files: normalizedFiles,
             },
           },
@@ -297,7 +365,7 @@ export const codeAgentFunction = inngest.createFunction(
     });
     return {
       url: sandboxUrl,
-      title: "fragments",
+      title: parseAgentOutput(fragmentTitleOuput),
       files: normalizedFiles,
       summary,
     };

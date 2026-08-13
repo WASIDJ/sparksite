@@ -52,9 +52,13 @@ export const ProjectView = ({ projectId }: Props) => {
           </Suspense>
         </ResizablePanel>
         <ResizableHandle withHandle />
-        <ResizablePanel defaultSize={65} minSize={50}>
+        <ResizablePanel
+          defaultSize={65}
+          minSize={50}
+          className="min-h-0 overflow-hidden"
+        >
           <Tabs
-            className="h-full gap-y-0"
+            className="h-full min-h-0 gap-y-0 overflow-hidden"
             defaultValue="preview"
             value={tabState}
             onValueChange={(value) => setTabState(value as "preview" | "code")}
@@ -86,10 +90,10 @@ export const ProjectView = ({ projectId }: Props) => {
                 <UserControl />
               </div>
             </div>
-            <TabsContent value="preview">
+            <TabsContent value="preview" className="min-h-0 overflow-hidden">
               {!!activeFragment && <FragmentWeb data={activeFragment} />}
             </TabsContent>
-            <TabsContent value="code" className="min-h-0">
+            <TabsContent value="code" className="min-h-0 overflow-hidden">
               {!!activeFragment?.files && (
                 <FileExplorer
                   files={activeFragment.files as { [path: string]: string }}
