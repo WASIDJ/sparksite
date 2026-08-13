@@ -26,8 +26,8 @@ export function FragmentWeb({ data }: Props) {
   };
 
   return (
-    <div className="flex flex-col w-full h-full">
-      <div className="p-2 border-b bg-sidebar flex items-center gap-x-2">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
+      <div className="flex shrink-0 items-center gap-x-2 border-b bg-sidebar p-2">
         <Hint text={t("project.refresh")} side="bottom" align="start">
           <Button size="sm" variant="outline" onClick={onRefresh}>
             <RefreshCcwIcon />
@@ -60,7 +60,8 @@ export function FragmentWeb({ data }: Props) {
       </div>
       <iframe
         key={fragmentKey}
-        className="h-full w-full"
+        title={t("project.demoTab")}
+        className="min-h-0 w-full flex-1 border-0"
         sandbox="allow-forms allow-scripts allow-same-origin"
         loading="lazy"
         src={data.sandboxUrl}
