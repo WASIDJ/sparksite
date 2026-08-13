@@ -25,7 +25,7 @@ export const MessageForm = ({ projectId }: Props) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const clerk = useClerk();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
 
   const { data: usage } = useQuery(trpc.usage.status.queryOptions());
 
@@ -74,6 +74,7 @@ export const MessageForm = ({ projectId }: Props) => {
     await createMessage.mutateAsync({
       value: value.value,
       projectId,
+      language,
     });
   };
   const [isFocused, setIsFocused] = useState(false);

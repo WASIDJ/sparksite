@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import z from "zod";
 
 import { consumeCredits } from "@/lib/usage";
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n/languages";
 
 export const messageRouter = createTRPCRouter({
   // getMany
@@ -46,6 +47,7 @@ export const messageRouter = createTRPCRouter({
       z.object({
         value: z.string().min(1, "Message cannot be empty"),
         projectId: z.string().min(1, "Project ID cannot be empty"),
+        language: z.enum(SUPPORTED_LANGUAGES),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -90,6 +92,7 @@ export const messageRouter = createTRPCRouter({
         data: {
           value: input.value,
           projectId: input.projectId,
+          language: input.language,
         },
       });
       return createMessage;

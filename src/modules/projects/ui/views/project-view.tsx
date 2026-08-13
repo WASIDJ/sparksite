@@ -18,6 +18,8 @@ import { UserControl } from "@/components/user-control";
 import { FileExplorer } from "@/components/file-explorer";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/i18n-context";
+import { ErrorBoundary } from "react-error-boundary";
+import { ErrorFallback } from "@/components/error-fallback";
 
 interface Props {
   projectId: string;
@@ -42,14 +44,18 @@ export const ProjectView = ({ projectId }: Props) => {
           minSize={30}
           className="flex flex-col min-h-0"
         >
-          <ProjectHeader projectId={projectId} />
-          <Suspense fallback={<div>{t("common.loading")}</div>}>
+          <ErrorBoundary FallbackComponent={ErrorFallback}>
+            <Suspense fallback={<div>{t("common.loading")}</div>}>
+              <ProjectHeader projectId={projectId} />
+            </Suspense>
+          </ErrorBoundary>
+          <ErrorBoundary FallbackComponent={ErrorFallback}>
             <MessageContainer
               projectId={projectId}
               activeFragment={activeFragment}
               setActiveFragment={setActiveFragment}
             />
-          </Suspense>
+          </ErrorBoundary>
         </ResizablePanel>
         <ResizableHandle withHandle />
         <ResizablePanel

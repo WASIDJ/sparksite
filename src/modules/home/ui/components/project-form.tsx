@@ -24,7 +24,7 @@ export const ProjectForm = () => {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const clerk = useClerk();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
 
   const formSchema = useMemo(
     () =>
@@ -68,6 +68,7 @@ export const ProjectForm = () => {
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     await createProject.mutateAsync({
       value: values.value,
+      language,
     });
   };
   const onSelect = (value: string) => {

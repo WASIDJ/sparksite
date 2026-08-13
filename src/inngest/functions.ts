@@ -21,6 +21,11 @@ import {
   normalizeSandboxFilePath,
   normalizeSandboxFiles,
 } from "@/lib/sandbox-files";
+import { SANDBOX_TIME_LIMIT } from "./type";
+import {
+  resolveLanguage,
+  withResponseLanguage,
+} from "@/lib/i18n/languages";
 interface AgentState {
   summary: string;
   lastAssistantText?: string;
@@ -29,8 +34,10 @@ interface AgentState {
 export const codeAgentFunction = inngest.createFunction(
   { id: "code-agent-fn", triggers: { event: "codeAgent/run" } },
   async ({ event, step }) => {
+    const responseLanguage = resolveLanguage(event.data.language);
     const sandboxId = await step.run("get-sandbox-id", async () => {
       const sandbox = await Sandbox.create("sparksite-nextjs-test-2");
+      await sandbox.setTimeout(SANDBOX_TIME_LIMIT);
       return sandbox.sandboxId;
     });
     const prevMessages = await step.run("get-previous-messages", async () => {
@@ -305,13 +312,16 @@ export const codeAgentFunction = inngest.createFunction(
     const responseGenerator = createAgent<AgentState>({
       name: "response-generator",
       description: "A response generator",
-      system: RESPONSE_PROMPT,
+      system: withResponseLanguage(RESPONSE_PROMPT, responseLanguage),
       model: deepseek({ model: "deepseek-v4-flash" }),
     });
     const fragmentTitleGenerator = createAgent({
       name: "fragment-title-generator",
       description: "A fragment title generator",
-      system: FRAGMENT_TITLE_PROMPT,
+      system: withResponseLanguage(
+        FRAGMENT_TITLE_PROMPT,
+        responseLanguage,
+      ),
       model: deepseek({ model: "deepseek-v4-flash" }),
     });
     const { output: fragmentTitleOuput } = await fragmentTitleGenerator.run(

@@ -1,4 +1,4 @@
-import { Message } from "@inngest/agent-kit";
+import type { Message } from "@inngest/agent-kit";
 import Sandbox from "e2b";
 
 export async function getSandbox(sandboxId: string) {
@@ -6,15 +6,23 @@ export async function getSandbox(sandboxId: string) {
   return sandbox;
 }
 export const parseAgentOutput = (value: Message[]) => {
-  const output = value[0];
+  for (let index = value.length - 1; index >= 0; index -= 1) {
+    const output = value[index];
 
-  if (output.type !== "text") {
-    return "Fragment";
+    if (output.role !== "assistant" || output.type !== "text") {
+      continue;
+    }
+
+    const content =
+      typeof output.content === "string"
+        ? output.content
+        : output.content.map((part) => part.text).join("");
+    const trimmedContent = content.trim();
+
+    if (trimmedContent) {
+      return trimmedContent;
+    }
   }
 
-  if (Array.isArray(output.content)) {
-    return output.content.map((txt) => txt).join("");
-  } else {
-    return output.content;
-  }
+  throw new Error("Agent output did not contain assistant text");
 };

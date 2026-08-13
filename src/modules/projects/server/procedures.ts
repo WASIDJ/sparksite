@@ -6,6 +6,7 @@ import { generateSlug } from "random-word-slugs";
 import z from "zod";
 
 import { consumeCredits } from "@/lib/usage";
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n/languages";
 
 export const projectRouter = createTRPCRouter({
   getMany: protectedProcedure.query(async ({ ctx }) => {
@@ -47,6 +48,7 @@ export const projectRouter = createTRPCRouter({
           .string()
           .min(1, "Message cannot be empty")
           .max(1000, "Message cannot exceed 1000 characters"),
+        language: z.enum(SUPPORTED_LANGUAGES),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -85,6 +87,7 @@ export const projectRouter = createTRPCRouter({
         data: {
           value: input.value,
           projectId: createProject.id,
+          language: input.language,
         },
       });
       return createProject;
